@@ -1,0 +1,23 @@
+{
+  "stores": [
+    {
+      "store_id": "STORE_BLR_002",
+      "city": "Bengaluru",
+      "operating_hours": {
+        "open": "10:00",
+        "close": "22:00"
+      },
+      "zones": [
+        {"zone_id": "SKINCARE", "name": "Skincare"},
+        {"zone_id": "FRAGRANCE", "name": "Fragrance"},
+        {"zone_id": "HAIRCARE", "name": "Haircare"},
+        {"zone_id": "BILLING", "name": "Billing"}
+      ],
+      "cameras": [
+        {"camera_id": "CAM_ENTRY_01", "coverage": ["ENTRY"]},
+        {"camera_id": "CAM_MAIN_01", "coverage": ["SKINCARE", "FRAGRANCE", "HAIRCARE"]},
+        {"camera_id": "CAM_BILLING_01", "coverage": ["BILLING"]}
+      ]
+    }
+  ]
+}
