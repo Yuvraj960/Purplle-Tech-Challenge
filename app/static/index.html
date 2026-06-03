@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store Intelligence</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Store Intelligence</h1>
+      <p>Live offline conversion and operations view</p>
+    </div>
+    <label>
+      Store
+      <select id="store">
+        <option value="STORE_BLR_002">STORE_BLR_002</option>
+      </select>
+    </label>
+  </header>
+
+  <main>
+    <section class="metrics">
+      <article><span>Visitors</span><strong id="visitors">0</strong></article>
+      <article><span>Conversion</span><strong id="conversion">0%</strong></article>
+      <article><span>Queue Depth</span><strong id="queue">0</strong></article>
+      <article><span>Abandonment</span><strong id="abandonment">0%</strong></article>
+    </section>
+
+    <section class="grid">
+      <div>
+        <h2>Zone Heatmap</h2>
+        <table>
+          <thead><tr><th>Zone</th><th>Visits</th><th>Dwell</th><th>Score</th></tr></thead>
+          <tbody id="heatmap"></tbody>
+        </table>
+      </div>
+      <div>
+        <h2>Funnel</h2>
+        <div id="funnel" class="list"></div>
+      </div>
+      <div>
+        <h2>Anomalies</h2>
+        <div id="anomalies" class="list"></div>
+      </div>
+      <div>
+        <h2>Feed Health</h2>
+        <div id="health" class="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>Last updated <span id="updated">never</span></footer>
+  <script src="/static/app.js"></script>
+</body>
+</html>
