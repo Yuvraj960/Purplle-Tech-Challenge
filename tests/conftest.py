@@ -12,7 +12,7 @@ os.environ["DEMO_EVENT_STREAM"] = "false"
 import pytest
 from fastapi.testclient import TestClient
 
-from app.database import Base, engine
+from app.database import Base, SessionLocal, engine
 from app.main import app
 
 
@@ -26,3 +26,12 @@ def fresh_db():
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture
+def db_session():
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()

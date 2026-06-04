@@ -77,3 +77,26 @@ def test_billing_attribution_within_five_minutes(client):
     body = client.get("/stores/STORE_BLR_002/metrics").json()
     assert body["purchases"] == 1
     assert body["conversion_rate"] == 1.0
+
+
+def test_billing_only_track_counts_as_inferred_visitor(client):
+    now = datetime.now(timezone.utc)
+    ingest(client, [e("bill-1", "VIS_BILLING_1", "BILLING_QUEUE_JOIN", now, zone="BILLING")])
+    from app.database import session_scope
+    from app.ingestion import upsert_transaction
+    from app.models import TransactionIn
+
+    with session_scope() as db:
+        upsert_transaction(
+            db,
+            TransactionIn(
+                store_id="STORE_BLR_002",
+                transaction_id="TXN_TEST_2",
+                timestamp=now + timedelta(minutes=2),
+                basket_value_inr=500,
+            ),
+        )
+    body = client.get("/stores/STORE_BLR_002/metrics").json()
+    assert body["unique_visitors"] == 1
+    assert body["purchases"] == 1
+    assert body["conversion_rate"] == 1.0
