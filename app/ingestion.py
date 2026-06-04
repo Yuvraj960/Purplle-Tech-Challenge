@@ -1,5 +1,10 @@
 import json
+from collections import defaultdict
+from csv import DictReader
+from datetime import timedelta, timezone
+from pathlib import Path
 
+from dateutil import parser as date_parser
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -7,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from app.db_models import EventRecord, TransactionRecord
 from app.models import IngestRequest, IngestResponse, RejectedEvent, StoreEvent, TransactionIn
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 
 def _to_record(event: StoreEvent) -> EventRecord:
@@ -77,3 +84,78 @@ def upsert_transaction(db: Session, transaction: TransactionIn) -> bool:
     )
     db.commit()
     return True
+
+
+def import_transactions_csv(db: Session, csv_path: Path, store_id_override: str | None = None) -> dict:
+    """Import dummy-schema or Purplle line-item POS CSVs as order-level transactions."""
+    with csv_path.open(newline="", encoding="utf-8-sig") as handle:
+        rows = list(DictReader(handle))
+
+    if not rows:
+        return {"accepted": 0, "duplicates": 0, "source_rows": 0}
+
+    transactions = (
+        _parse_dummy_transactions(rows, store_id_override)
+        if {"transaction_id", "timestamp", "basket_value_inr"}.issubset(rows[0])
+        else _parse_purplle_transactions(rows, store_id_override)
+    )
+
+    accepted = 0
+    duplicates = 0
+    for transaction in transactions:
+        if upsert_transaction(db, transaction):
+            accepted += 1
+        else:
+            duplicates += 1
+    return {"accepted": accepted, "duplicates": duplicates, "source_rows": len(rows)}
+
+
+def _parse_dummy_transactions(rows: list[dict], store_id_override: str | None) -> list[TransactionIn]:
+    transactions = []
+    for row in rows:
+        transactions.append(
+            TransactionIn(
+                store_id=store_id_override or row["store_id"],
+                transaction_id=row["transaction_id"],
+                timestamp=_parse_timestamp(row["timestamp"], timezone.utc),
+                basket_value_inr=float(row["basket_value_inr"] or 0),
+            )
+        )
+    return transactions
+
+
+def _parse_purplle_transactions(rows: list[dict], store_id_override: str | None) -> list[TransactionIn]:
+    grouped: dict[str, dict] = {}
+    totals: dict[str, float] = defaultdict(float)
+    for row in rows:
+        transaction_id = row.get("order_id") or row.get("invoice_number")
+        if not transaction_id:
+            continue
+        grouped.setdefault(transaction_id, row)
+        totals[transaction_id] += _money(row.get("total_amount") or row.get("NMV") or row.get("GMV"))
+
+    transactions = []
+    for transaction_id, row in grouped.items():
+        transactions.append(
+            TransactionIn(
+                store_id=store_id_override or row.get("store_id") or row.get("store_name") or "UNKNOWN_STORE",
+                transaction_id=str(transaction_id),
+                timestamp=_parse_timestamp(f"{row.get('order_date', '')} {row.get('order_time', '')}".strip(), IST),
+                basket_value_inr=round(totals[transaction_id], 2),
+            )
+        )
+    return sorted(transactions, key=lambda item: item.timestamp)
+
+
+def _parse_timestamp(value: str, default_tz):
+    timestamp = date_parser.parse(value, dayfirst=True)
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=default_tz)
+    return timestamp
+
+
+def _money(value: str | None) -> float:
+    try:
+        return float(value or 0)
+    except ValueError:
+        return 0.0

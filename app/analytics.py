@@ -75,7 +75,7 @@ def current_queue_depth(db: Session, store_id: str) -> int:
 
 def metrics(db: Session, store_id: str) -> dict:
     events = _customer_events(db, store_id)
-    unique_visitors = {event.visitor_id for event in events if event.event_type in {"ENTRY", "REENTRY"}}
+    unique_visitors = {event.visitor_id for event in events}
     purchasers = attributed_purchasers(db, store_id)
     dwell_by_zone: dict[str, list[int]] = defaultdict(list)
     abandon_count = 0
@@ -104,7 +104,7 @@ def metrics(db: Session, store_id: str) -> dict:
 
 def funnel(db: Session, store_id: str) -> dict:
     events = _customer_events(db, store_id)
-    entered = {event.visitor_id for event in events if event.event_type in {"ENTRY", "REENTRY"}}
+    entered = {event.visitor_id for event in events}
     zone_visit = {event.visitor_id for event in events if event.event_type in {"ZONE_ENTER", "ZONE_DWELL"}}
     queued = {event.visitor_id for event in events if event.event_type == "BILLING_QUEUE_JOIN"}
     purchased = attributed_purchasers(db, store_id)
@@ -135,7 +135,7 @@ def funnel(db: Session, store_id: str) -> dict:
 
 def heatmap(db: Session, store_id: str) -> dict:
     events = _customer_events(db, store_id)
-    visitors = {event.visitor_id for event in events if event.event_type in {"ENTRY", "REENTRY"}}
+    visitors = {event.visitor_id for event in events}
     visits: dict[str, set[str]] = defaultdict(set)
     dwells: dict[str, list[int]] = defaultdict(list)
     for event in events:
@@ -214,7 +214,7 @@ def _baseline_conversion(db: Session, store_id: str, now: datetime) -> float | N
     ]
     if not historic_events:
         return None
-    visitors = {event.visitor_id for event in historic_events if event.event_type in {"ENTRY", "REENTRY"}}
+    visitors = {event.visitor_id for event in historic_events}
     txns = [
         txn
         for txn in _transactions(db, store_id)
